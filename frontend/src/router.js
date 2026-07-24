@@ -237,6 +237,31 @@ router.beforeEach(async (to, from, next) => {
       'Tasks',
       'Call Logs',
     ].includes(to.name) &&
+    to.query?.view
+  ) {
+    // Pre-v1.79 URLs (e.g. /crm/deals?view=43) carry no viewType route param,
+    // which the list/kanban switch now keys on — a kanban view opened through
+    // such a URL renders as a broken, empty list. Look the saved view up and
+    // route to its real type so stale bookmarks and open tabs keep working.
+    const { views, getView } = viewsStore()
+    await views.promise
+
+    const savedType = getView(to.query.view)?.type || 'list'
+    if ((to.params?.viewType || '') !== savedType) {
+      next({ name: to.name, params: { viewType: savedType }, query: to.query })
+    } else {
+      next()
+    }
+  } else if (
+    [
+      'Leads',
+      'Deals',
+      'Contacts',
+      'Organizations',
+      'Notes',
+      'Tasks',
+      'Call Logs',
+    ].includes(to.name) &&
     !to.query?.view
   ) {
     const { views, standardViews, getDefaultView } = viewsStore()

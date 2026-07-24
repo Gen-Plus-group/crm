@@ -265,12 +265,18 @@ import { usersStore } from '@/stores/users'
 import { organizationsStore } from '@/stores/organizations'
 import { statusesStore } from '@/stores/statuses'
 import { callEnabled } from '@/composables/telephony'
-import { formatDate, timeAgo, website, formatTime } from '@/utils'
+import {
+  formatDate,
+  timeAgo,
+  website,
+  formatTime,
+  setupListCustomizations,
+} from '@/utils'
 import { timestampCell } from '@/composables/useTimelinePreferences'
 import { useOnboarding, useTelemetry } from 'frappe-ui/frappe'
-import { Tooltip, Avatar, Dropdown } from 'frappe-ui'
-import { useRoute } from 'vue-router'
-import { ref, reactive, computed, h } from 'vue'
+import { Tooltip, Avatar, Dropdown, call, toast } from 'frappe-ui'
+import { useRoute, useRouter } from 'vue-router'
+import { ref, reactive, computed, h, watch } from 'vue'
 
 const { getFormattedPercent, getFormattedFloat, getFormattedCurrency } =
   getMeta('CRM Deal')
@@ -295,6 +301,32 @@ const loadMore = ref(1)
 const triggerResize = ref(1)
 const updatedPageCount = ref(20)
 const viewControls = ref(null)
+
+// CRM Form Scripts (List) are normally executed by ListBulkActions, which
+// only mounts inside the list view — so on kanban routes they never ran.
+// Run them here once per view so list customizations apply to boards too.
+const router = useRouter()
+const { $dialog, $socket } = globalStore()
+let lastListScriptView = null
+watch(
+  () => [route.params.viewType, route.query.view, deals.value?.data],
+  async ([viewType, viewName, data]) => {
+    if (viewType !== 'kanban' || !data?.list_script) return
+    let key = `${viewName || ''}`
+    if (lastListScriptView === key) return
+    lastListScriptView = key
+    await setupListCustomizations(data, {
+      list: deals.value,
+      call,
+      createToast: toast.create,
+      toast,
+      $dialog,
+      $socket,
+      router,
+    })
+  },
+  { immediate: true },
+)
 
 function getRow(name, field) {
   function getValue(value) {

@@ -541,6 +541,18 @@ list.value = createResource({
   },
 })
 
+// frappe-ui's createResource never writes `options.params` back onto the
+// resource, so `list.params` stays null until something assigns it (e.g.
+// updateFilter or the refresh button). applyQuickFilter and loadMoreKanban
+// dereference `list.params` directly and crash on that null — quick filters
+// and kanban "Load More" break on a freshly opened page. Seed it once here.
+if (!list.value.params) list.value.params = getParams()
+
+function ensureParams() {
+  if (!list.value.params) list.value.params = defaultParams.value || getParams()
+  return list.value.params
+}
+
 const isLoading = computed(() => list.value?.loading)
 
 function reload() {
@@ -833,7 +845,7 @@ function setupNewQuickFilters(filters) {
 }
 
 function applyQuickFilter(filter, value) {
-  let filters = { ...list.value.params.filters }
+  let filters = { ...ensureParams().filters }
   let field = filter.fieldname
   if (value) {
     if (
@@ -1004,7 +1016,7 @@ function loadMoreKanban(columnName) {
   } else {
     column.page_length += 20
   }
-  list.value.params.kanban_columns = columns
+  ensureParams().kanban_columns = columns
   view.value.kanban_columns = columns
   list.value.reload()
 }
@@ -1283,7 +1295,7 @@ function applyFilter({ event, idx, column, item, firstColumn }) {
   event.stopPropagation()
   event.preventDefault()
 
-  let filters = { ...list.value.params.filters }
+  let filters = { ...ensureParams().filters }
 
   let value = item.name ?? item.label ?? item
 
@@ -1308,7 +1320,7 @@ function applyFilter({ event, idx, column, item, firstColumn }) {
 }
 
 function applyLikeFilter() {
-  let filters = { ...list.value.params.filters }
+  let filters = { ...ensureParams().filters }
   if (!filters._liked_by) {
     filters['_liked_by'] = ['LIKE', '%@me%']
   } else {
